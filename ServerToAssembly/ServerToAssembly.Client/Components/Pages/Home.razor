@@ -1,0 +1,112 @@
+@page "/"
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@implements IAsyncDisposable
+
+<PageTitle>ServerToAssembly</PageTitle>
+
+<h1>ServerToAssembly</h1>
+
+<p class="mode-badge">
+    Mode:
+    <strong>@(_isWasm ? "Assembly (WebAssembly)" : "Server")</strong>
+</p>
+
+@if (_isWasm)
+{
+    <p class="hint">Ứng dụng đang chạy trên client (WebAssembly).</p>
+    <button class="btn" @onclick="SwitchBackToServerAsync">Back to Server</button>
+}
+else
+{
+    <p class="hint">Server đã render xong. Bấm nút bên dưới để tải DLL/package và chuyển sang Assembly.</p>
+
+    <button class="btn btn-primary"
+            disabled="@(!_serverReady || _downloading)"
+            @onclick="StartMigrationAsync">
+        Server to Assembly
+    </button>
+}
+
+@if (_downloading)
+{
+    <div class="progress-panel">
+        <progress value="@_progress" max="100"></progress>
+        <span>@_progress%</span>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(_status))
+{
+    <p class="status">@_status</p>
+}
+
+@code {
+    private bool _serverReady;
+    private bool _downloading;
+    private int _progress;
+    private string? _status;
+    private DotNetObjectReference<Home>? _dotNetRef;
+
+    private bool _isWasm => OperatingSystem.IsBrowser();
+
+    protected override void OnInitialized()
+    {
+        _dotNetRef = DotNetObjectReference.Create(this);
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender && !_isWasm)
+        {
+            _serverReady = true;
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public void ReportProgress(int percent)
+    {
+        _progress = percent;
+        _status = $"Downloading assemblies... {_progress}%";
+        StateHasChanged();
+    }
+
+    private async Task StartMigrationAsync()
+    {
+        _downloading = true;
+        _progress = 0;
+        _status = "Downloading assemblies...";
+
+        try
+        {
+            var success = await JS.InvokeAsync<bool>("wasmMigration.prefetchAssets", _dotNetRef);
+            if (!success)
+            {
+                _status = "No WASM assets found to download.";
+                return;
+            }
+
+            await JS.InvokeVoidAsync("wasmMigration.setWasmPreference");
+            _status = "Switching to Assembly mode...";
+            Navigation.NavigateTo("/", forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            _status = "Migration failed: " + ex.Message;
+            _downloading = false;
+        }
+    }
+
+    private async Task SwitchBackToServerAsync()
+    {
+        await JS.InvokeVoidAsync("wasmMigration.clearWasmPreference");
+        Navigation.NavigateTo("/", forceLoad: true);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _dotNetRef?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

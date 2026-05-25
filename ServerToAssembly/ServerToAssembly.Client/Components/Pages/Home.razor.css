@@ -1,0 +1,46 @@
+.mode-badge {
+    font-size: 1.1rem;
+    margin: 1rem 0;
+}
+
+.hint {
+    color: #555;
+    max-width: 36rem;
+}
+
+.btn {
+    padding: 0.6rem 1.2rem;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 1rem;
+    margin-top: 0.5rem;
+}
+
+.btn-primary {
+    background: #1b6ec2;
+    border-color: #1861ac;
+    color: #fff;
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.progress-panel {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.progress-panel progress {
+    width: 280px;
+    height: 1.25rem;
+}
+
+.status {
+    margin-top: 0.75rem;
+    color: #333;
+}
